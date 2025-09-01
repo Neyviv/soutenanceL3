@@ -1,0 +1,127 @@
+#+title: Oral Equipe
+* Nouveau plan
+** Program synthesis and 1D-ARC
+# Décrire la synthèse de programmes avec l'exemple de 1D-ARC.
+On va s'intéresser à la synthèse de programmes. La synthèse de programme c'est le problème suivant: étant donné des spécifications, qui peuvent être données sous différentes formes, on cherche un programme qui répond à ces spécifications. Une méthode très commune de donner ces spécifications c'est la programmation par exemple, qu'on va voir en détail avec 1D-ARC.
+Dans 1D-ARC, les objets principaux sont les tableaux de pixels. On va exprimer des exemples de transformations sur les tableaux de pixels puis on va essayer de trouver un programme qui réalise ces transformations.
+En programmation par exemples, j'appellerai un "problème" un ensemble d'entrées/sorties, dont une solution est un programme qui transforme chaque entrée donnée en la sortie voulue.
+Voici des exemples (slide 4).
+Je présenterai chaque exemple d'entrée-sortie comme ça, avec deux tableaux collés, le premier étant une entrée et le deuxième est sa sortie. Ici tous les couples entrée/sortie ont été générés par le même programme, et on veut trouver ce programme (ou un programme équivalent). Sur tous les exemples qu'on va faire on va utiliser des programmes qui sont facilement devinables par des humains. Ici on se fait facilement une idée.
+Bon là je pense que le programme le plus court que l'on peut trouver c'est colorier les aplats de longueur paire en 4. En général on cherche plutôt le programme le plus court, parce que à priori c'est celui qui overfit le moins sur nos exemples quand on en a donné assez, et aussi parce qu'en général c'est le premier sur lequel on tombe. Mais on peut penser à d'autres programmes, par exemple "Si il y a 5 aplats ou moins, colorier le 2e et le 3e, sinon colorier le 2, 5 et 6e", et qui auraient marché aussi - sous condition qu'on s'autorise à utiliser ces opérations. On appelle DSL le language qu'on utilise pour écrire les solutions.
+Un concept qu'on a beaucoup utilisé c'est celui des *shapes*, c'est-à-dire des aplats de couleur. Ici il y en a 4, le blanc représente des cases non remplies. On verra pourquoi on utilise cela plus tard.
+Dans le DSL suivant qui permet de travailler sur les shapes, avec des primitives pour appliquer des fonctions à chaque shape et pour les colorier, on peut écrire cette solution qui est celle à laquelle on pense en voyant les exemples.
+Mais avec un autre DSL, on peut écrire celle-ci, qui est bien moins satisfaisante. Là on a overfitté: on a fait un programme qui ne marche que sur très peu d'exemples et qui se généralise mal. En général pour éviter ça, on cherche le programme le plus court.
+Pour résumer, la synthèse de programme c'est ça.
+** Trace-guided synthesis on 1D-ARC
+On a étudié une technique spécifique: celle de la synthèse guidée par trace.
+[..] Maintenant pour la step 2. En fait c'est très compliqué. Déjà pour générer le bon programme, c'est pas clair comment on peut faire. Mais il y a un autre problème majeur: des fois, les traces sont inexploitables.
+** Parameter search on integer lists
+
+* Ancien texte
+** Intro - 1D-ARC
+Contexte : on a des grilles de pixels (1D-ARC), on veut trouver des fonctions qui mappent.
+On est partis de l'observation suivante : pour chaque couple (entrée, sortie), c'est facile de trouver une séquence d'opérations qui mène de l'entrée à la sortie. Exemple :
+00111002222200222000333
+00111004444400444000333
+Ici on peut le faire en deux opérations : colorier ça et ça.
+Donc le but c'est, étant donné plusieurs couples (I, O), trouver un programme qui marche pour tous.
+Un autre exemple :
+0011100333333002200000444
+0011100444444004400000444
+Donc là on est un peu moins sûrs, et si je vous donne ça :
+033300220005550003001111110011
+033300440005550003004444440044
+Vous commencez peut-être à avoir une meilleure idée du programme qu'on cherche.
+
+Donc ici le principe fondamental c'est
+- On peut facilement trouver une séquence d'opérations qui mène de l'entrée à la sortie : ici à chaque fois c'est colorier deux aplats en 4. Et ça en fait, on espère que c'est des traces d'exécutions d'un programme. Là ce qu'on a trouvé, c'est une séquence de primitives à appliquer pour arriver à la sortie. Sauf que là déjà y'a des nombres de primitives différents selon les exemples, donc y'a au moins un peu de flot de contrôle. Maintenant, on veut unifier les trace sur les différents exemples pour trouver une manière de mettre du flot de contrôle sur les opérations existantes.
+- Donc maintenant, on s'attend à quoi ? Idées ? <..>
+  Bon là je pense que le programme le plus court que l'on peut trouver c'est colorier les aplats de longueur paire en 4. Mais vous auriez pu me dire des trucs beaucoup plus marrants, genre "Si il y a 5 aplats ou moins, colorier le 2e et le 3e, sinon colorier le 2, 5 et 6e", et qui auraient marché aussi. Mais en général on cherche plutôt le programme le plus court, parce que à priori c'est celui qui overfit le moins sur nos exemples quand on en a donné assez, et aussi parce qu'en général c'est le premier sur lequel on tombe...
+
+L'idée ici c'était :
+- Trouver une trace pour chaque : quelques op de coloriage
+- Chercher une manière de mettre du control flow dessus : ici la bonne idée c'est de chercher un programme du type : Pour tout aplat, si P, alors colorier en 4. Et ici on trouve que P peut être par exemple "aplat de longueur paire".
+
+** Recherche de paramètres : listes d'entiers
+Un autre objectif c'était la synthèse sur les listes : c'est plus expressif parce que sur 1D-ARC, on n'a qu'une seule relation entre les couleurs : soit elles sont égales soit elles sont différentes. On gagne beaucoup en expressivité avec les listes parce qu'on peut manipuler les entiers.
+On va avoir un autre exemple :
+A
+[3, 2, 1, 1, 5, 4, 3]
+[3, 2, 1, 5, 4, 3]
+Bon ok, un peu compliqué. Voyons sur un autre
+B
+[4, 3, 3, 4, 5, 6]
+[4, 3, 3, 4, 6]
+Un dernier :
+C
+[2, 4, 6, 8]
+[2, 4, 8]
+
+Ok, donc voilà l'idée :
+- On commence par chercher 1 opération, avec ses paramètres, appliquée sur l'entrée, donne la sortie. Un exemple d'opération c'est remove :
+A : Remove(3) (on pourrait prendre Remove(2) mais si on voit dans le futur on ne le fait pas)
+B : Remove(4)
+C : Remove(2)
+Ici les paramètres sont les constantes. Et c'est là qu'on va voir l'intérêt de cette méthode.
+En voyant ça, on se dit : l'opération ça doit être Remove(quelque chose). Et on sait que ce "quelque chose", pour A c'est 3, pour B c'est 4, pour C c'est 2.
+Maintenant on a un nouveau problème de synthèse de programme !
+A -> 3, B -> 4, C -> 2
+donc cette méthode est naturellement récursive. On remarque ici que la nouvelle synthèse est un peu différente car l'output est un entier, au lieu d'une liste. Ça donne des possibilités différentes, mais c'est pas toujours le cas. Par exemple :
+[3, 2, 4, 6] -> [3, 2, 4, 6, 5, 4] : on peut chercher une opération de concaténation, et le paramètre sera une liste, ici [5, 4].
+
+Et donc on continue à explorer les programmes possibles, on descend dans les appels récursifs jusqu'à trouver un programme qui marche pour tous.
+Dans notre premier cas on va trouver Remove(Nth(0)).
+
+C'est une méthode de recherche qui est en général très rapide, parce qu'on est fortement contraints dans la recherche.
+L'étape de base de la recherche c'est "étant donné une opération, est-ce qu'il existe des paramètres qui mènent directement à l'entrée", et ça en fait ça se fait très vite pour la plupart des opérations. On va très vite trouver qu'il n'y a pas de paramètre donné à l'opération de concaténation qui permet d'avoir directement le résultat à partir de l'entrée.
+
+Et c'est peut-être là que vous voyez qu'on va avoir un problème : on peut pas synthétiser tous les programmes.
+Imaginez que l'on dispose des primitives suivantes :
+singleton : int -> int list
+max : int list -> int
++ : int -> int -> int
+Et que l'on veut synthétiser le programme "fun l => singleton (max l)". C'est un programme très simple. Si on regarde sur un exemple :
+[3, 4, 2, 5] -> [5]
+- Pour avoir [5] : fun l => singleton 5 convient
+- Pour avoir 5 : fun l => max l convient
+  Donc on peut renvoyer "fun l => singleton (max l)".
+
+Supposons maintenant qu'on veut synthétiser le programme "fun l => singleton (1 + max l)". C'est aussi un programme très simple. Pourtant :
+[3, 4, 2, 5] -> [6]
+- Pour avoir [6] : fun l => singleton 6 convient
+- Pour avoir 6 : il faut composer des opérations. On n'a qu'une seule opération int list -> int, et c'est max. Pourtant, quand on applique fun l => max l à notre liste, on n'a pas 6. On a 5. Et donc on s'arrête.
+
+Il ne se passerait pas la même chose si on voulait synthétiser "fun l => cons (min l) (singleton max l)". On a des opérations :
+cons : int -> int list -> int list, min : int list -> int, blabla
+
+En fait on ne peut pas utiliser de résultat intermédiaire, c'est-à-dire qu'à chaque niveau de l'arbre, on doit arriver directement au résultat à partir de la liste avec les primitives qu'on utilise.
+
+Ça couvre quand même pas mal de programmes sympas, et ce vraiment très rapidement, mais pas autant que l'on ne voudrait.
+
+** 1D-Arc mieux ?
+Avec tout ça en tête, on a abandonné et on est revenus sur 1D-ARC. L'idée était la suivante :
+- On a deux phases dans notre recherche :
+  - 1 : Trouver des traces d'exécution
+  - 2 : Unifier les traces
+Le problème c'est que tout de suite l'étape 1 est beaucoup plus rapide que l'étape 2 : la 1 se fait avec un A*, et la 2 semble super compliquée. On va essayer d'équilibrer les deux étapes.
+- On va générer beaucoup de traces. Au moins une centaine. Et là on va faire l'hypothèse que parmi celles ci, il y en a une qui est facile à exploiter.
+  Ex : colories tous les aplats 1 en 2
+  11 111 33 22 11 111
+  22 222 33 22 22 222
+  Dommage : la trace la plus facile à exploiter est :
+  Colorier(aplat 0, 2), colorier aplat 1 etc
+  Mais la trace la plus courte, et celle que va trouver A*, c'est :
+  Color(0, 2); Color(1, 2); Copy(0 + 1, 5)...
+
+  On espère donc que l'on trouve la bonne trace.
+
+- Ensuite, on énumère tous les programmes et on les évalue sur l'entrée. Là où on va gagner beaucoup de temps, c'est pendant l'évaluation. On peut arrêter très tôt l'évaluation de chaque programme généré, car on ne s'intéresse qu'aux programmes dont la trace d'exécution, cad la suite des primitives appelées, fait partie des traces trouvées. Et avec ça on peut éliminer directement beaucoup de programmes.
+  Par exemple tout programme qui commencerait par effacer un aplat serait ici refusé.
+
+- Donc voilà on s'est dit ça, on a pensé que ça allait être super, puis on a regardé pour 1 exemple simple : colorier un aplat sur 2 en 1.
+λinput. map (λs. if index(s) mod 2 == 0 {map_shape (λi => set_color i 2) s}) s
+On compte le nombre de noeuds dans l'arbre : >= 15. C'est trop. En fait peu importe le gain de temps sur l'évaluation, on va pas arriver à énumérer les programmes jusque là. Dommage.
+
+** Une dernière idée ?
+L'idée finale est la suivante :
+On trouve une trace débile avec des set_color, on unifie dans des opérations sur des shape, puis on met du flot de contrôle dessus.

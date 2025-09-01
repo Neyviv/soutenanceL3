@@ -1,0 +1,404 @@
+\documentclass{beamer}
+\usepackage{tikz}
+\usepackage{xcolor}
+\usetheme{Madrid}
+
+% Définition des couleurs 0 à 9
+\definecolor{c0}{gray}{0.95}
+\definecolor{c1}{RGB}{255,0,0}
+\definecolor{c2}{RGB}{0,200,0}
+\definecolor{c3}{RGB}{0,0,255}
+\definecolor{c4}{RGB}{255,165,0}
+\definecolor{c5}{RGB}{255,0,255}
+\definecolor{c6}{RGB}{0,255,255}
+\definecolor{c7}{RGB}{128,0,128}
+\definecolor{c8}{RGB}{165,42,42}
+\definecolor{c9}{RGB}{0,0,0}
+
+% Macro \makegrid{0,1,1,2,2,0,...}
+\newcommand{\makegrid}[1]{%
+  \begin{tikzpicture}[scale=0.5]
+    \foreach \i [count=\x from 0] in {#1} {
+      \fill[c\i] (\x,0) rectangle ++(1,1);
+      \draw[black] (\x,0) rectangle ++(1,1);
+    }
+  \end{tikzpicture}%
+}
+% Macro pour afficher une grille 2D
+\newcommand{\makegridtwo}[1]{%
+  \begin{tikzpicture}[scale=0.6]
+    \newcount\y
+    \y=0
+    \foreach \row in {#1} {
+      \newcount\x
+      \x=0
+      \foreach \cell in \row {
+        \fill[c\cell] (\x,-\y) rectangle ++(1,-1);
+        \draw[black] (\x,-\y) rectangle ++(1,-1);
+        \advance\x by 1
+      }
+      \advance\y by 1
+    }
+  \end{tikzpicture}%
+}
+\title{Research and implementation of a prototype for program synthesis}
+\author{Vivien Thienot}
+\date{Sep 2, 2025}
+
+\begin{document}
+
+\frame{\titlepage}
+\begin{frame}{Table of Contents}
+\tableofcontents
+\end{frame}
+
+% Intro - 1D-ARC
+\section{Definitions: Program synthesis and 1D-ARC}
+\begin{frame}{What is program synthesis?}
+  \begin{itemize}
+          \item Specifications $\Longrightarrow$ Program
+          \pause
+          \item Programming by example
+          \pause
+          \item Exhaustive method: enumeration + evaluation is too expensive
+          \end{itemize}
+\end{frame}
+
+\begin{frame}{1D-ARC: Example problem}
+  \begin{center}
+    \makegrid{0,0,1,1,1,0,2,2,2,2,2,2,0,0,2,2,2,2,0,0,3,3,3}
+    \makegrid{0,0,1,1,1,0,4,4,4,4,4,4,0,0,4,4,4,4,0,0,3,3,3}
+  \end{center}
+    \pause
+    \vspace*{0.3cm}
+  \begin{center}
+    \makegrid{1,1,1,0,0,3,3,3,3,3,3,0,0,2,2,0,0,0,4,4,4}
+    \makegrid{1,1,1,0,0,4,4,4,4,4,4,0,0,4,4,0,0,0,4,4,4}
+  \end{center}
+    \pause
+  \begin{center}
+\hspace*{-0.3cm}
+    \makegrid{3,3,0,0,2,2,0,0,5,5,5,0,3,0,0,1,1,1,1,1,1,0,0,1,1}
+\hspace*{-0.3cm}
+    \makegrid{4,4,0,0,4,4,0,0,5,5,5,0,3,0,0,4,4,4,4,4,4,0,0,4,4}
+  \end{center}
+\end{frame}
+
+\begin{frame}{1D-ARC: Example solution in a shape-oriented DSL}
+  \begin{center}
+    \makegrid{0,0,1,1,1,0,2,2,2,2,2,2,0,0,2,2,2,2,0,0,3,3,3}
+    \makegrid{0,0,1,1,1,0,4,4,4,4,4,4,0,0,4,4,4,4,0,0,3,3,3}
+  \end{center}
+  DSL \textit{(domain-specific language)} centered on shapes (contiguous color blobs):
+  \begin{itemize}
+          \item \texttt{map\_shapes: (shape -> unit) -> unit}: applies a function to every shape
+          \item \texttt{recolor\_shape: shape -> color -> unit}: sets the color of a shape
+          \item \texttt{if \dots then \dots} statement
+          \item \texttt{length: shape -> int}
+          \item \texttt{is\_even: int -> bool}
+  \end{itemize}
+  \begin{semiverbatim}
+map\_shapes (fun s => if (is\_even (length s)) then
+
+recolor\_shape s YELLOW)
+  \end{semiverbatim}
+\end{frame}
+
+\begin{frame}{1D-ARC: Example of overfitted solution}
+  \begin{center}
+    \makegrid{0,0,1,1,1,0,2,2,2,2,2,2,0,0,2,2,2,2,0,0,3,3,3}
+    \makegrid{0,0,1,1,1,0,4,4,4,4,4,4,0,0,4,4,4,4,0,0,3,3,3}
+  \end{center}
+  \begin{itemize}
+          \item \texttt{map\_shapes: (shape -> unit) -> unit}
+          \item \texttt{recolor\_shape: shape -> color -> unit}
+          \item \texttt{if \dots then \dots} statement
+          \item \texttt{get\_index: shape -> int}
+          \item \texttt{==: int -> int -> bool}
+          \item \texttt{||: bool -> bool -> bool}
+          \item Integer constants
+  \end{itemize}
+  \begin{semiverbatim}
+map\_shapes (fun s => if (get\_index s == 1 || get\_index s == 2)
+
+then recolor\_shape s YELLOW)
+  \end{semiverbatim}
+\end{frame}
+
+\begin{frame}{Program synthesis}
+  \begin{itemize}
+          \item Examples of input/output $\Longrightarrow$ Program
+          \item Solve using a DSL
+          \pause
+          \item Solutions are heavily DSL-dependent
+          \end{itemize}
+\end{frame}
+
+\section{Definition and limits of trace-guided synthesis}
+
+\begin{frame}{Principle of trace-guided synthesis}
+Step 1:
+\begin{itemize}
+  \item We look for a \textbf{trace} = sequence of primitives that modify the array.
+        \\ Example : \texttt{recolor\_shape shape1 YELLOW}, \texttt{copy shape2 3}
+    \item A* with Hamming distance
+\end{itemize}
+        \pause
+Step 2:
+\begin{itemize}
+    \item Unify traces from different examples with control flow
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Example of trace-guided synthesis}
+  \begin{center}
+    \makegrid{0,0,1,1,1,0,2,2,2,2,2,2,0,0,2,2,2,2,0,0,3,3,3}
+    \makegrid{0,0,1,1,1,0,4,4,4,4,4,4,0,0,4,4,4,4,0,0,3,3,3}
+  \end{center}
+\begin{itemize}
+        \item \texttt{recolor\_shape (shape\_index 1) YELLOW}
+        \item \texttt{recolor\_shape (shape\_index 2) YELLOW}
+\end{itemize}
+\pause
+  \begin{center}
+    \makegrid{1,1,1,0,0,3,3,3,3,3,3,0,0,2,2,0,0,0,4,4,4}
+    \makegrid{1,1,1,0,0,4,4,4,4,4,4,0,0,4,4,0,0,0,4,4,4}
+  \end{center}
+\begin{itemize}
+        \item \texttt{recolor\_shape (shape\_index 2) YELLOW}
+        \item \texttt{recolor\_shape (shape\_index 1) YELLOW}
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Example of trace-guided synthesis}
+
+  \begin{center}
+\hspace*{-0.3cm}
+    \makegrid{3,3,0,0,2,2,0,0,5,5,5,0,3,0,0,1,1,1,1,1,1,0,0,1,1}
+\hspace*{-0.3cm}
+    \makegrid{4,4,0,0,4,4,0,0,5,5,5,0,3,0,0,4,4,4,4,4,4,0,0,4,4}
+  \end{center}
+  \pause
+\begin{itemize}
+        \item \texttt{recolor\_shape (shape\_index 0) YELLOW}
+        \item \texttt{recolor\_shape (shape\_index 1) YELLOW}
+        \item \texttt{recolor\_shape (shape\_index 4) YELLOW}
+        \item \texttt{recolor\_shape (shape\_index 5) YELLOW}
+\end{itemize}
+Step 2: we look for a program that calls these primitives $\Longrightarrow$ we should look for a program that uses only the \texttt{recolor\_shape} primitive
+  \end{frame}
+
+\begin{frame}{Example of unclear trace}
+  Sometimes traces are very unclear
+  \\ \texttt{copy: shape -> int -> unit}
+  \begin{center}
+    \makegrid{0,0,1,1,1,0,2,2,2,2,0,0,2,2,2,2,0,0,3,3,3}
+    \makegrid{0,0,1,1,1,0,4,4,4,4,0,0,4,4,4,4,0,0,3,3,3}
+  \end{center}
+  \pause
+\begin{itemize}
+        \item \texttt{recolor\_shape (shape\_index 1) YELLOW}
+        \item \texttt{copy 1 6}
+\end{itemize}
+The \texttt{copy} primitive does not appear in the program...
+\end{frame}
+
+\begin{frame}{Worse example of unclear trace}
+ \texttt{copy: shape -> int -> unit}
+  \begin{center}
+    \makegrid{0,4,4,4,4,0,1,1,1,1,0,0,2,2,2,2,0,0,3,3,3}
+    \makegrid{0,4,4,4,4,0,4,4,4,4,0,0,4,4,4,4,0,0,3,3,3}
+  \end{center}
+  \pause
+\begin{itemize}
+        \item \texttt{copy 0 5}
+        \item \texttt{copy 1 6}
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Use of many traces}
+  Step 1:
+  \begin{itemize}
+          \item Generate many traces
+  \end{itemize}
+  Step 2:
+  \begin{itemize}
+    \item Enumerate all well-typed programs
+          \item Evaluate until the sequence of primitives matches no trace
+  \end{itemize}
+
+\end{frame}
+
+\begin{frame}{Example of the exploitation of many traces}
+  \begin{center}
+    \makegrid{0,4,4,4,4,0,1,1,1,1,0,0,2,2,2,2,0,0,3,3,3}
+    \makegrid{0,4,4,4,4,0,4,4,4,4,0,0,4,4,4,4,0,0,3,3,3}
+  \end{center}
+\begin{itemize}
+        \item \texttt{recolor\_shape (shape\_index 0) YELLOW}
+        \item \texttt{recolor\_shape (shape\_index 1) YELLOW}
+\end{itemize}
+\vspace{0.5cm}
+\begin{itemize}
+        \item \texttt{copy 0 5}
+        \item \texttt{copy 1 6}
+\end{itemize}
+
+\vspace{0.5cm}
+\begin{itemize}
+        \item \texttt{recolor\_shape (shape\_index 1) YELLOW}
+        \item \texttt{copy 1 6}
+\end{itemize}
+\end{frame}
+
+
+\begin{frame}{Limits: Enumeration is too slow}
+    Example: color every odd shape in blue, and every even shape in red \\
+    \texttt{map\_shapes (fun b => if index(b) mod 2 == 0 then} \\
+    \texttt{recolor\_shape i RED else recolor\_shape i BLUE)}
+  \end{frame}
+
+% Synthèse avec paramètres
+\section{Synthesis on integer lists and parameter search}
+
+\begin{frame}{Synthesis on integer lists}
+\begin{itemize}
+    \pause
+    \item Example A:
+    \begin{itemize}
+        \item \texttt{[3, 2, 1, 5, 5, 4, 3]}
+        \item \texttt{[3, 2, 1, 5, 4, 3]}
+    \end{itemize}
+        \pause
+    \item Example B:
+    \begin{itemize}
+        \item \texttt{[4, 3, 3, 4, 5, 6]}
+        \item \texttt{[4, 3, 3, 4, 6]}
+    \end{itemize}
+        \pause
+    \item Example C:
+    \begin{itemize}
+        \item \texttt{[2, 4, 6, 8]}
+        \item \texttt{[2, 4, 8]}
+    \end{itemize}
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Parameter search on integer lists}
+\begin{itemize}
+    \item Example A:
+    \begin{itemize}
+        \item \texttt{[3, 2, 1, 5, 5, 4, 3]}
+        \item \texttt{[3, 2, 1, 5, 4, 3]}
+        \item Remove(3)
+    \end{itemize}
+    \item Example B:
+    \begin{itemize}
+        \item \texttt{[4, 3, 3, 4, 5, 6]}
+        \item \texttt{[4, 3, 3, 4, 6]}
+        \item Remove(4)
+    \end{itemize}
+    \item Example C:
+    \begin{itemize}
+        \item \texttt{[2, 4, 6, 8]}
+        \item \texttt{[2, 4, 8]}
+        \item Remove(2)
+    \end{itemize}
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Parameter generalization}
+\begin{itemize}
+    \item A → 3, B → 4, C → 2
+    \item New synthesis problem: find $f$ such that $f(A) = 3, f(B) = 4, f(C) = 2$
+    \item Search is naturally nested
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Parameter search, second problem}
+\begin{itemize}
+    \item Example A:
+    \begin{itemize}
+        \item \texttt{[3, 2, 1, 5, 5, 4, 3]}
+        \item \texttt{3}
+    \end{itemize}
+    \item Example B:
+    \begin{itemize}
+        \item \texttt{[4, 3, 3, 4, 5, 6]}
+        \item \texttt{4}
+    \end{itemize}
+    \item Example C:
+    \begin{itemize}
+        \item \texttt{[2, 4, 6, 8]}
+        \item \texttt{2}
+    \end{itemize}
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Parameter search, second solution}
+\begin{itemize}
+    \item Example A:
+    \begin{itemize}
+        \item \texttt{[3, 2, 1, 5, 5, 4, 3]}
+        \item \texttt{3}
+          \item Nth(0)
+    \end{itemize}
+    \item Example B:
+    \begin{itemize}
+        \item \texttt{[4, 3, 3, 4, 5, 6]}
+        \item \texttt{4}
+            \item Nth(0)
+    \end{itemize}
+    \item Example C:
+    \begin{itemize}
+        \item \texttt{[2, 4, 6, 8]}
+        \item \texttt{2}
+            \item Nth(0)
+    \end{itemize}
+\end{itemize}
+\pause
+We return \texttt{fun input => remove input (nth 0 input)}
+\end{frame}
+
+\begin{frame}{Algorithm for integer lists}
+  \begin{itemize}
+          \item Find a primitive $F$ such that for each input $x$ and its output $y$, there exists parameters $p_{x}$ such that $F(p_{x}, x) = y$
+          \pause
+          \item Find a function $f$ such that for each input $x$, $f(x) = p_{x}$
+          \pause
+          \item Return $F \circ f$
+    \end{itemize}
+    \end{frame}
+
+\begin{frame}{Limits}
+  Allowed primitives:
+  \begin{itemize}
+          \item \texttt{singleton: int -> int list}
+          \item \texttt{max: int list -> int}
+          \item \texttt{+: int -> int -> int}
+          \end{itemize}
+Find:  \texttt{fun input => singleton (1 + max l)}
+\pause
+\begin{itemize}
+        \item \texttt{[2, 6, 4, 3, 5] -> [7]}
+        \pause
+  \item \texttt{fun input => singleton 7}
+        \pause
+        \item \texttt{[2, 6, 4, 3, 5] -> 7}
+
+\end{itemize}
+\pause
+7 cannot be obtained by any direct use of a primitive !
+\end{frame}
+
+\section{Future works}
+
+\begin{frame}{Future works}
+  \begin{itemize}
+    \item Trace-guided synthesis on 1D-ARC: find methods to enumerate fewer programs
+    \item Parameter search: attempt to search for intermediate results when out of options
+
+          \end{itemize}
+  \end{frame}
+
+\end{document}
